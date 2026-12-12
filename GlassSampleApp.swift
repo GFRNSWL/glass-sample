@@ -78,7 +78,9 @@ struct GlassTabBar: View {
             let restX = cellW * (CGFloat(tab) + 0.5)
             let pillX = isDragging ? min(max(dragX ?? restX, cellW/2), geo.size.width - cellW/2) : restX
             ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.22))
+                Capsule().fill(.white.opacity(isDragging ? 0.30 : 0.22))
+                    .scaleEffect(x: isDragging ? 1.18 : 1.0, y: isDragging ? 1.22 : 1.0)
+                    .animation(.spring(response: 0.30, dampingFraction: 0.62), value: isDragging)
                     .overlay { Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 0.5) }
                     .frame(width: cellW - 8, height: 56)
                     .position(x: pillX, y: geo.size.height/2)
