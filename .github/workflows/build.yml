@@ -1,0 +1,97 @@
+name: Build IPA
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'build-output/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          swiftc --version
+          echo "iPhoneOS SDK: $(xcrun --sdk iphoneos --show-sdk-version)"
+
+      - name: Build unsigned IPA
+        run: |
+          set -euo pipefail
+          rm -rf Payload build-output
+          mkdir -p Payload/GlassSample.app build-output
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          swiftc -sdk "$SDK" -target arm64-apple-ios17.0 -parse-as-library -O GlassSampleApp.swift -o Payload/GlassSample.app/GlassSample
+          cat > Payload/GlassSample.app/Info.plist <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleDisplayName</key>
+            <string>GlassSample</string>
+            <key>CFBundleExecutable</key>
+            <string>GlassSample</string>
+            <key>CFBundleIdentifier</key>
+            <string>com.gfrnswl.glasssample</string>
+            <key>CFBundleInfoDictionaryVersion</key>
+            <string>6.0</string>
+            <key>CFBundleName</key>
+            <string>GlassSample</string>
+            <key>CFBundlePackageType</key>
+            <string>APPL</string>
+            <key>CFBundleShortVersionString</key>
+            <string>1.0</string>
+            <key>CFBundleVersion</key>
+            <string>1</string>
+            <key>LSRequiresIPhoneOS</key>
+            <true/>
+            <key>MinimumOSVersion</key>
+            <string>17.0</string>
+            <key>UIApplicationSceneManifest</key>
+            <dict>
+              <key>UIApplicationSupportsMultipleScenes</key>
+              <false/>
+            </dict>
+            <key>UIDeviceFamily</key>
+            <array>
+              <integer>1</integer>
+              <integer>2</integer>
+            </array>
+            <key>UISupportedInterfaceOrientations</key>
+            <array>
+              <string>UIInterfaceOrientationPortrait</string>
+              <string>UIInterfaceOrientationLandscapeLeft</string>
+              <string>UIInterfaceOrientationLandscapeRight</string>
+            </array>
+          </dict>
+          </plist>
+          PLIST
+          plutil -lint Payload/GlassSample.app/Info.plist
+          zip -r build-output/GlassSample.ipa Payload
+          ls -lh build-output/GlassSample.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GlassSample-ipa
+          path: build-output/GlassSample.ipa
+
+      - name: Commit IPA to build-output
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add build-output/GlassSample.ipa
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "Add built GlassSample.ipa [skip ci]"
+            git push
+          fi
